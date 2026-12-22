@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zahi Mandi test version</title>
+<meta name="claude:search" content="Zahi Mandi (زاہی منڈی): a working test version of an agriculture marketplace app for Pakistan by Zahi Tech. Browse and post crops, make offers, post buyer requirements, see sample mandi rates and history, find transport, and open the admin panel. Green and white mobile app in Urdu and English, with sample data kept only in this browser.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"><link rel="stylesheet" href="style.css"></head>
+<body><div class="demo"><div class="wrap"><span id="demotext">ٹیسٹ ورژن: ریٹ اور مال نمونہ ہیں</span><select id="who" aria-label="کردار چنیں / Choose a person"><option value="">مہمان</option></select></div></div>
+<div id="app"><p class="busy">زاہی منڈی کھل رہی ہے</p></div>
+<script src="sql-asm.js"></script>
+<script type="module">
+try {
+  const { open, PEOPLE } = await import('./local.js');
+  globalThis.ZM = await open(false);
+  const { start, signIn, go } = await import('./app.js'), { S, setToken, store } = await import('./core.js'), who = document.getElementById('who'), say = document.getElementById('demotext');
+  const paint = () => { const ur = S.lang === 'ur', me = S.me && PEOPLE.find((p) => p[0] === S.me.phone); say.textContent = ur ? 'ٹیسٹ ورژن: ریٹ اور مال نمونہ ہیں' : 'Test version: rates and goods are samples'; who.innerHTML = `<option value="">${ur ? 'مہمان' : 'Guest'}</option>` + PEOPLE.map((p) => `<option value="${p[0]}">${ur ? p[1] : p[2]}</option>`).join('') + (S.me && !me ? '<option value="me"></option>' : '') + `<option value="reset">${ur ? 'سب نئے سرے سے شروع کریں' : 'Start again from the beginning'}</option>`; if (S.me && !me) who.querySelector('[value=me]').textContent = S.me.name; who.value = me ? me[0] : S.me ? 'me' : ''; };
+  who.onchange = async () => { const v = who.value; if (v === 'me') return; if (v === 'reset') { setToken(''); globalThis.ZM = Object.assign(ZM, await open(true)); store.set('city', '1'); await start(); return go('home'); } await signIn(v ? await ZM.login(v) : ''); go(v === '03000000009' ? 'admin' : 'home'); };
+  await start(); paint();
+  new MutationObserver(paint).observe(document.getElementById('app'), { childList: true });
+} catch (e) { console.error(e); document.getElementById('app').innerHTML = '<p class="busy">یہ صفحہ نہیں کھل سکا۔ دوبارہ کھولیں۔</p>'; }
+</script></body></html>

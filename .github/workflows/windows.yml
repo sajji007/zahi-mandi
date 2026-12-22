@@ -1,0 +1,23 @@
+# Builds the Windows admin app installer. Actions > Windows admin app > Run workflow.
+name: Windows admin app
+on:
+  workflow_dispatch:
+    inputs:
+      host: { description: 'Site address without https://', required: true, default: 'mandi.zahi.pk' }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash, working-directory: desktop } }
+    env: { HOST: '${{ inputs.host }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          case "$HOST" in ''|*[!a-z0-9.-]*) echo "::error::That address is not valid"; exit 1;; esac
+          echo "{ \"url\": \"https://$HOST\" }" > site.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with: { name: zahi-mandi-admin-windows, path: desktop/dist/*.exe, if-no-files-found: error }

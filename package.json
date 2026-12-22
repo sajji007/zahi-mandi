@@ -1,0 +1,13 @@
+{
+  "name": "zahi-mandi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zahi Mandi - agriculture marketplace and mandi rates. A product of Zahi Tech.",
+  "scripts": {
+    "test": "node --no-warnings --test test/*.test.mjs",
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "engines": { "node": ">=22.5" }
+}

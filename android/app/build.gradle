@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+// The site address without https://, e.g. mandi.zahi.pk. Given by the workflow.
+def host = (project.findProperty('host') ?: 'mandi.zahi.pk').toString()
+def key = System.getenv('KEYSTORE_FILE')
+android {
+    namespace 'pk.zahi.mandi'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'pk.zahi.mandi'
+        minSdk 23
+        targetSdk 36
+        versionCode((project.findProperty('code') ?: '1').toString().toInteger())
+        versionName "1.0.${versionCode}"
+        manifestPlaceholders = [host: host]
+        resValue 'string', 'start_url', "https://${host}/?app=play"
+        resValue 'string', 'asset_statements', "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"https://${host}\\\"}}]"
+    }
+    signingConfigs {
+        if (key) release { storeFile file(key); storePassword System.getenv('KEYSTORE_PASSWORD'); keyAlias System.getenv('KEY_ALIAS'); keyPassword System.getenv('KEYSTORE_PASSWORD') }
+    }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); signingConfig key ? signingConfigs.release : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2' }

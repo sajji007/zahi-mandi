@@ -1,0 +1,29 @@
+name = "zahi-mandi"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "zahi-mandi"
+database_id = "REPLACED_AT_DEPLOY"
+migrations_dir = "migrations"
+
+[vars]
+# The free Workers plan has a small CPU limit per request. Raise to 100000 on the paid plan.
+PASSWORD_ITERATIONS = "10000"
+# Fingerprint of the Play Store app signing key (Play Console > App integrity). Several can be separated by commas.
+ANDROID_SHA256 = ""
+
+[triggers]
+crons = ["15 21 * * *", "*/5 * * * *"]
+
+# Photos stay in the database until there are about 2,000. Then make an R2 bucket "zahi-mandi-photos" and remove the # signs.
+# [[r2_buckets]]
+# binding = "PHOTOS"
+# bucket_name = "zahi-mandi-photos"

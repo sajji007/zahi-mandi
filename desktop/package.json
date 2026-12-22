@@ -1,0 +1,16 @@
+{
+  "name": "zahi-mandi-admin",
+  "productName": "Zahi Mandi Admin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zahi Mandi admin panel for Windows with a daily backup on this computer. A product of Zahi Tech.",
+  "author": "Zahi Tech",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64 --publish never" },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "pk.zahi.mandi.admin", "copyright": "Zahi Tech", "files": ["main.js", "site.json", "icon.png", "package.json"],
+    "win": { "icon": "icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "artifactName": "Zahi-Mandi-Admin-Setup-${version}.${ext}" }
+  }
+}
