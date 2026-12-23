@@ -19,6 +19,8 @@ Zarai mandi ki app: maal bechna aur khareedna, khareedar ki demand, offer, mandi
 
 Cloudflare ye repo khud dekhta hai (Workers & Pages > zahi-mandi > Settings > Build). `main` par naya code aate hi `npm test`, phir `npm run deploy` chalta hai: database ki nayi migrations, phir site. GitHub mein kisi token ki zaroorat nahi. Site: https://mandi.zahi.pk
 
+Pakistan ke kuch networks Workers ke addresses rok dete hain. Is liye mandi.zahi.pk Pages project `zahi-mandi-front` (folder `front/`) par hai, jo har request asal Worker ko deta hai. DNS mein ye CNAME "DNS only" rehna chahiye.
+
 Asal site par koi namoona data ya rate nahi hota. Rates admin panel se, zariya aur tareekh ke sath likhe jate hain.
 
 ## Baad mein

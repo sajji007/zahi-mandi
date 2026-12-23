@@ -2,7 +2,7 @@ name = "zahi-mandi"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
-routes = [{ pattern = "mandi.zahi.pk", custom_domain = true }]
+# mandi.zahi.pk is on the small Pages project in front/ (see front/_worker.js), not here: some networks block Workers addresses.
 
 [assets]
 directory = "public"
