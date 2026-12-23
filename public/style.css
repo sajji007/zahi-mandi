@@ -54,3 +54,4 @@ footer{color:var(--mute);font-size:14px;padding-top:34px;text-align:center}.demo
 /* older phones whose browser does not know light-dark(): plain light colours */
 @supports not (color:light-dark(#fff,#000)){:root{--bg:#fff;--soft:#eef5e9;--line:#d5e2cf;--ink:#13261a;--mute:#4d6152;--link:#0f5a32;--red:#b3261e;--field:#fff}.tag.r{background:#fbe3e0}.m.me{background:#d6ecd2}}
 .addp svg{width:30px;height:30px}.addp{align-content:center;justify-items:center;gap:4px}
+.star{color:light-dark(#a87400,#f7c22b)}@supports not (color:light-dark(#fff,#000)){.star{color:#a87400}}.stale{background:var(--wheat);color:#2b2100;text-align:center;font-size:14px;padding:2px 16px}.rate{display:flex;align-items:center;flex-wrap:wrap}.rate button{border:0;background:none;font-size:26px;line-height:1;width:40px;height:44px;color:var(--line)}.rate button.on{color:#e0a400}

@@ -8,11 +8,12 @@
 | 4 Mandi rates | Bana, test pass: admin likhe, ya tasdeeq shuda arhti bheje aur admin manzoor kare | Asal arhti jo rozana rate de |
 | 5 Location | Bana, test pass: qareeb ka shehar pehle, "Meri location" | - |
 | 6 Transport | Bana, test pass | - |
-| 7 Admin panel | Bana, test pass. Windows app ka code tayyar | Windows EXE GitHub par banegi |
+| 7 Admin panel | Bana, test pass. Windows app ka code tayyar | Asli Windows par test |
 | 8 Notifications, kamai | Bana, test pass: phone par notification, package ki payment (TID, admin ki jaanch), commission (band) | Khud-kaar JazzCash/Easypaisa ke liye merchant account |
-| 9 Security aur testing | 35 tests, phone-size browser, Cloudflare ke engine par bhi chala | Asli phones, asli notification, bahar ki security jaanch |
+| 9 Security aur testing | 36 tests, phone-size browser, Cloudflare ke engine par bhi chala | Asli phones, asli notification, bahar ki security jaanch |
+| Izafi | Star rating, bechne wale ka safha, mehfooz maal, WhatsApp par rates aur maal share, ghalat hijje par mashwara, kamzor internet par pichli maloomat, APK mein band app par bhi ittila (taqreeban har 15 minute) | - |
 | Android APK | Bani aur sign hui (v1.0.1, test version, baghair internet). Isi key se live APK us ke upar install hogi | Asli phone par test |
-| 10 Launch | Deploy, Android aur Windows ke workflows likhe hain | Koi workflow abhi chala nahi: GitHub repo aur secrets chahiyein |
+| 10 Launch | Deploy, Android aur Windows ke workflows likhe hain | Android aur Windows ki files GitHub par ban chuki hain. Deploy ke liye secrets chahiyein |
 
 ## Faisle
 
@@ -26,6 +27,6 @@
 
 - Taqreeban 2,000 se 3,000 tasveeron ke baad R2 lagayein (`wrangler.toml` mein teen lines khol dein). Purani tasveerein chalti rahengi.
 - Backup file mein tasveerein nahi hotin.
-- Search ghalat hijje nahi samajhti, magar Urdu, English aur Roman naam samajhti hai.
+- Search Urdu, English aur Roman naam samajhti hai; ghalat hijje par milta julta naam batati hai.
 - Privacy policy aur shartein draft hain; bare launch se pehle wakeel ko dikhayein.
 - Free plan par password hash 10,000 rounds; paid par `PASSWORD_ITERATIONS` 100000 karein.

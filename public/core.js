@@ -24,19 +24,25 @@ export const pkToday = () => new Date(Date.now() + 18e6).toISOString().slice(0, 
 export const dayName = (d) => { const t = pkToday(), y = new Date(Date.parse(t) - 864e5).toISOString().slice(0, 10); if (d === t) return L('آج', 'Today'); if (d === y) return L('کل', 'Yesterday'); const [Y, M, D] = String(d).split('-'); return `<span class="num">${esc(D)}-${esc(M)}-${esc(Y)}</span>`; };
 export const ago = (t) => { const s = Math.max(0, Date.now() / 1000 - t); if (s < 3600) return L(`${Math.max(1, Math.floor(s / 60))} منٹ پہلے`, `${Math.max(1, Math.floor(s / 60))} min ago`); if (s < 86400) return L(`${Math.floor(s / 3600)} گھنٹے پہلے`, `${Math.floor(s / 3600)} h ago`); return L(`${Math.floor(s / 86400)} دن پہلے`, `${Math.floor(s / 86400)} days ago`); };
 
-const P = { home: '<path d="M3 11 12 4l9 7M6 10v9h12v-9"/>', rates: '<path d="M4 20V4M4 20h16M8 15l4-5 3 3 5-7"/>', plus: '<path d="M12 5v14M5 12h14"/>', buy: '<path d="M4 6h2l2 10h10l2-7H7M10 20h.01M17 20h.01"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>', chat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/>', call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>', back: '<path d="m9 5 7 7-7 7"/>', check: '<path d="m5 13 4 4L19 7"/>' };
+const P = { heart: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>', share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 11 7.5-4M8.2 13l7.5 4"/>', home: '<path d="M3 11 12 4l9 7M6 10v9h12v-9"/>', rates: '<path d="M4 20V4M4 20h16M8 15l4-5 3 3 5-7"/>', plus: '<path d="M12 5v14M5 12h14"/>', buy: '<path d="M4 6h2l2 10h10l2-7H7M10 20h.01M17 20h.01"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>', chat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/>', call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>', back: '<path d="m9 5 7 7-7 7"/>', check: '<path d="m5 13 4 4L19 7"/>' };
 export const ico = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
 // ---- server
 export const demo = !!globalThis.ZM;
 const send = (path, init) => (globalThis.ZM ? globalThis.ZM.send(path, init) : fetch(path, init));
 export class Failure extends Error { constructor(b) { super(L(b.ur, b.en) ?? b.error); this.code = b.error; this.field = b.field; } }
+const keep = (p) => /^\/(boot$|rates(\?city=\d+)?$|listings\?near=\d+$|demands(\?district=\d+)?$)/.test(p);
 export async function api(method, path, body) {
   let r;
   try { r = await send('/api' + path, { method, headers: { 'content-type': 'application/json', ...(S.token && { authorization: 'Bearer ' + S.token }) }, body: body ? JSON.stringify(body) : undefined }); }
-  catch { throw new Failure({ error: 'offline', ur: 'انٹرنیٹ نہیں چل رہا۔ دوبارہ کوشش کریں', en: 'No internet. Try again' }); }
+  catch {
+    const old = method === 'GET' && keep(path) && store.get('c' + path); // weak internet: show what was last seen, and say so
+    if (old) { S.stale = true; return JSON.parse(old); }
+    throw new Failure({ error: 'offline', ur: 'انٹرنیٹ نہیں چل رہا۔ دوبارہ کوشش کریں', en: 'No internet. Try again' });
+  }
   const b = await r.json().catch(() => ({ error: 'server', ur: 'کوئی خرابی ہوئی', en: 'Something went wrong' }));
   if (!r.ok) throw new Failure(b);
+  if (method === 'GET') { S.stale = false; if (!demo && keep(path)) store.set('c' + path, JSON.stringify(b)); }
   return b;
 }
 export const get = (p) => api('GET', p), post = (p, b = {}) => api('POST', p, b);
@@ -50,7 +56,9 @@ export function photos(root) {
     im.src = await urls.get(id);
   });
 }
-export const setToken = (t) => { S.token = t || ''; store.set('token', t || null); };
+export const setToken = (t) => { S.token = t || ''; store.set('token', t || null); if (!t) store.set('c/boot', null); tellApp(); };
+/** Our Android app keeps the login so it can show alerts while closed. */
+export const tellApp = () => { try { globalThis.ZahiApp?.login(S.token); } catch { /* a normal browser */ } };
 
 // ---- on screen
 export function toast(text, bad) { document.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast' + (bad ? ' bad' : ''); d.setAttribute('role', 'status'); d.textContent = text; document.body.append(d); setTimeout(() => d.remove(), bad ? 5000 : 3000); }

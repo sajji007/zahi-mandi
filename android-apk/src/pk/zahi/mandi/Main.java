@@ -6,8 +6,10 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -56,7 +58,30 @@ public class Main extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " ZahiMandiApp/1");
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Chrome());
-        if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://" + host + "/index.html");
+        if (!local) web.addJavascriptInterface(new Bridge(), "ZahiApp"); // only our own site is ever shown in this view
+        String to = link(getIntent());
+        if (!to.isEmpty()) web.loadUrl("https://" + host + "/#" + to);
+        else if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://" + host + (local ? "/index.html" : "/"));
+    }
+
+    /** A tapped alert opens its own screen. Anything that does not look like one of our screens is ignored. */
+    private static String link(Intent i) {
+        String l = i == null ? null : i.getStringExtra("link");
+        return l != null && l.matches("[a-z]{1,20}(-[0-9]{1,12}){0,2}") ? l : "";
+    }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String to = link(i);
+        if (!to.isEmpty()) web.loadUrl("https://" + host + "/#" + to);
+    }
+    private class Bridge {
+        @JavascriptInterface public void login(final String token) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                Alerts.set(Main.this, host, token == null ? "" : token);
+                if (token != null && !token.isEmpty() && Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 3);
+            } });
+        }
     }
 
     private String site() {

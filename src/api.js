@@ -2,6 +2,7 @@
 import { hashPassword, verifyPassword, randomToken, randomDigits, randomBytes, base32Encode, sha256Hex, totpAt, timingSafeEqual, setIterations } from './lib/crypto.js';
 import { all, one, run, batch } from './lib/db.js';
 import { vapid, pushHost } from './lib/push.js';
+import { KIND } from '../public/kinds.js';
 import { smsReady, sendSms } from './lib/sms.js';
 import { now, pkDay, UNITS, ApiError, fail, str, num, int, pick, phone, norm } from './lib/util.js';
 
@@ -66,7 +67,7 @@ const me = async (c, u) => ({
 on('GET', '/boot', 'public', async (c) => {
   const [cities, districts, categories, items] = await Promise.all([
     all(c.db, 'SELECT id, district_id, name_en, name_ur, active, lat, lng FROM cities ORDER BY sort, name_en'), all(c.db, 'SELECT id, name_en, name_ur FROM districts WHERE active = 1 ORDER BY name_en'),
-    all(c.db, 'SELECT id, name_en, name_ur, art, needs_license FROM categories WHERE active = 1 ORDER BY sort'), all(c.db, 'SELECT id, category_id, name_en, name_ur, unit, rateable, art FROM items WHERE active = 1 ORDER BY sort, name_en')]);
+    all(c.db, 'SELECT id, name_en, name_ur, art, needs_license FROM categories WHERE active = 1 ORDER BY sort'), all(c.db, 'SELECT id, category_id, name_en, name_ur, unit, rateable, art, aliases FROM items WHERE active = 1 ORDER BY sort, name_en')]);
   const s = c.set;
   return { cities: cities.filter((x) => x.active), districts, categories, items, today: pkDay(),
     settings: { support: s.support_whatsapp, maxPhotos: +s.max_photos, notice_ur: s.notice_ur, notice_en: s.notice_en, plans: s.show_plans === '1', registration: s.registration_open === '1', otp: s.otp_on === '1' && smsReady(c.env), pay: { name: s.pay_name, jazzcash: s.pay_jazzcash, easypaisa: s.pay_easypaisa }, commission: s.commission_on === '1' ? +s.commission_percent : 0 },
@@ -163,7 +164,7 @@ on('POST', '/me/delete', 'user', async (c, b) => {
   if (!(await verifyPassword(String(b.password ?? ''), u.pass_hash))) fail('wrong_login', 403, 'password');
   if (c.env.PHOTOS) for (const p of await all(c.db, 'SELECT id FROM photos WHERE user_id = ? AND r2 = 1 LIMIT 30', u.id)) await c.env.PHOTOS.delete(p.id);
   await batch(c.db, [["UPDATE listings SET status = 'deleted', title = '-', descr = '', place = '', search = '' WHERE user_id = ?", u.id], ["UPDATE demands SET status = 'hidden', descr = '', search = '' WHERE user_id = ?", u.id], ["UPDATE vehicles SET status = 'deleted', descr = '', routes = '' WHERE user_id = ?", u.id],
-    ["UPDATE messages SET body = '' WHERE sender_id = ?", u.id], ['DELETE FROM otp WHERE phone = ?', u.phone], ...['photos', 'sessions', 'follows', 'notes', 'push_subs', 'user_roles', 'rate_tips', 'blocks'].map((t) => [`DELETE FROM ${t} WHERE user_id = ?`, u.id]),
+    ["UPDATE messages SET body = '' WHERE sender_id = ?", u.id], ['DELETE FROM otp WHERE phone = ?', u.phone], ['DELETE FROM reviews WHERE by_id = ?1 OR about_id = ?1', u.id], ...['photos', 'sessions', 'follows', 'notes', 'push_subs', 'user_roles', 'rate_tips', 'blocks', 'favs'].map((t) => [`DELETE FROM ${t} WHERE user_id = ?`, u.id]),
     ["UPDATE users SET name = 'Deleted', phone = 'x' || id, business = '', license_no = '', license_ok = 0, badge = 0, pass_hash = '', verify_code = '', status = 'suspended' WHERE id = ?", u.id]]);
   await audit(c.db, null, 'account.deleted', u.id);
   return { ok: 1 };
@@ -261,6 +262,8 @@ on('GET', '/listings/:id', 'public', async (c, _, [id]) => {
   l.photos = (await all(c.db, 'SELECT id FROM photos WHERE listing_id = ? ORDER BY sort', l.id)).map((p) => p.id);
   l.phone = c.user ? '0' + l.phone.slice(2) : null; // numbers are only for logged-in people
   if (!mine) delete l.reason;
+  l.stars = await stars(c, l.user_id);
+  l.saved = c.user ? !!(await one(c.db, 'SELECT 1 x FROM favs WHERE user_id = ? AND listing_id = ?', c.user.id, l.id)) : false;
   l.rate = await one(c.db, 'SELECT day, min, max, avg, unit, source, verified FROM rates WHERE item_id = ? AND city_id = ? ORDER BY day DESC LIMIT 1', l.item_id, l.city_id);
   return { ...l, mine };
 });
@@ -292,7 +295,30 @@ on('POST', '/listings', 'user', async (c, b) => {
   return { id: r.last_row_id, status };
 });
 /** The last agreed offer becomes the deal. Commission is counted only when the Super Admin has switched it on. */
+const stars = async (c, uid) => one(c.db, 'SELECT round(avg(stars), 1) avg, count(*) n FROM reviews WHERE about_id = ?', uid);
+on('GET', '/sellers/:id', 'public', async (c, _, [id]) => {
+  const u = (await one(c.db, "SELECT id, name, city_id, business, badge, phone_verified, license_ok, created_at FROM users WHERE id = ? AND status = 'active'", id)) ?? fail('not_found', 404);
+  return { ...u, stars: await stars(c, u.id), deals: (await one(c.db, "SELECT count(*) n FROM deals WHERE seller_id = ? AND status = 'done'", u.id)).n, listings: await all(c.db, `SELECT ${CARD} ${FROM} WHERE ${LIVE} AND l.user_id = ? ORDER BY l.id DESC LIMIT 40`, now(), u.id) };
+});
+// One rating per person per deal, only between the two people who agreed it.
+on('POST', '/deals/:id/rate', 'user', async (c, b, [id]) => {
+  const d = (await one(c.db, "SELECT * FROM deals WHERE id = ?1 AND (seller_id = ?2 OR buyer_id = ?2) AND status <> 'cancelled'", id, c.user.id)) ?? fail('not_found', 404);
+  const n = num(b.stars, 1, 5, 'stars');
+  if (!Number.isInteger(n)) fail('bad_input', 400, 'stars');
+  await run(c.db, 'INSERT INTO reviews (deal_id, by_id, about_id, stars, created_at) VALUES (?1,?2,?3,?4,?5) ON CONFLICT (deal_id, by_id) DO UPDATE SET stars = ?4', d.id, c.user.id, d.seller_id === c.user.id ? d.buyer_id : d.seller_id, n, now());
+  return { ok: 1 };
+});
+on('POST', '/favs', 'user', async (c, b) => {
+  const id = int(b.listing_id, 1, 1e12);
+  if ((await run(c.db, 'DELETE FROM favs WHERE user_id = ? AND listing_id = ?', c.user.id, id)).changes) return { saved: false };
+  if (!(await one(c.db, 'SELECT 1 x FROM listings l WHERE l.id = ? AND ' + LIVE, id, now()))) fail('closed', 409);
+  await run(c.db, 'INSERT INTO favs (user_id, listing_id, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', c.user.id, id, now());
+  return { saved: true };
+});
+on('GET', '/favs', 'user', async (c) => ({ rows: await all(c.db, `SELECT ${CARD} ${FROM} JOIN favs f ON f.listing_id = l.id WHERE f.user_id = ? AND l.status IN ('available','negotiation','sold') ORDER BY f.created_at DESC LIMIT 100`, c.user.id) }));
 async function dealDone(c, kind, id) {
+  const d = await one(c.db, "SELECT * FROM deals WHERE kind = ? AND target_id = ? AND status = 'agreed' ORDER BY id DESC LIMIT 1", kind, id);
+  if (d) await batch(c.db, [d.seller_id, d.buyer_id].map((u) => note(u, 'rate_deal', d.title, 'mine')));
   const pc = c.set.commission_on === '1' ? Number(c.set.commission_percent) || 0 : 0;
   await batch(c.db, [["UPDATE deals SET status = 'done', commission = CAST(round(amount * ? / 100.0) AS INTEGER) WHERE id = (SELECT max(id) FROM deals WHERE kind = ? AND target_id = ? AND status = 'agreed')", pc, kind, id], ["UPDATE deals SET status = 'cancelled' WHERE kind = ? AND target_id = ? AND status = 'agreed'", kind, id]]);
 }
@@ -381,7 +407,7 @@ on('GET', '/mine', 'user', async (c) => ({
   listings: await all(c.db, `SELECT ${CARD}, l.reason, l.expires_at < unixepoch() expired ${FROM} WHERE l.user_id = ? AND l.status <> 'deleted' ORDER BY l.id DESC LIMIT 100`, c.user.id),
   demands: await all(c.db, `SELECT ${DCARD}, d.expires_at < unixepoch() expired ${DFROM} WHERE d.user_id = ? ORDER BY d.id DESC LIMIT 100`, c.user.id),
   vehicles: await all(c.db, "SELECT * FROM vehicles WHERE user_id = ? AND status <> 'deleted' ORDER BY id DESC LIMIT 50", c.user.id),
-  deals: await all(c.db, "SELECT id, title, price, qty, unit, amount, commission, paid, status, created_at, seller_id = ?1 selling FROM deals WHERE (seller_id = ?1 OR buyer_id = ?1) AND status <> 'cancelled' ORDER BY id DESC LIMIT 50", c.user.id),
+  deals: await all(c.db, "SELECT id, title, price, qty, unit, amount, commission, paid, status, created_at, seller_id = ?1 selling, (SELECT stars FROM reviews WHERE deal_id = deals.id AND by_id = ?1) stars FROM deals WHERE (seller_id = ?1 OR buyer_id = ?1) AND status <> 'cancelled' ORDER BY id DESC LIMIT 50", c.user.id),
   orders: await all(c.db, 'SELECT o.id, o.amount, o.status, o.until, o.created_at, p.name_en, p.name_ur FROM orders o JOIN plans p ON p.id = o.plan_id WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 20', c.user.id),
 }));
 
@@ -523,6 +549,12 @@ on('GET', '/notes', 'user', async (c) => {
   const rows = await all(c.db, 'SELECT id, kind, body, link, seen, created_at FROM notes WHERE user_id = ? ORDER BY id DESC LIMIT 60', c.user.id);
   await run(c.db, 'UPDATE notes SET seen = 1 WHERE user_id = ? AND seen = 0', c.user.id);
   return { rows };
+});
+// For our Android app: what is new since the last look, already in the person's language. Marks nothing as seen.
+on('GET', '/notes/new', 'user', async (c, _, __, q) => {
+  const after = int(q.get('after') ?? -1, -1, 1e12), last = (await one(c.db, 'SELECT coalesce(max(id), 0) n FROM notes WHERE user_id = ?', c.user.id)).n;
+  const rows = after < 0 ? [] : await all(c.db, 'SELECT id, kind, body, link FROM notes WHERE user_id = ? AND id > ? AND seen = 0 ORDER BY id DESC LIMIT 5', c.user.id, after);
+  return { last, rows: rows.map((r) => ({ id: r.id, link: r.link, text: ((KIND[r.kind]?.[c.user.lang === 'en' ? 1 : 0] ?? '') + r.body).slice(0, 200) })) };
 });
 on('POST', '/reports', 'user', async (c, b) => {
   await limit(c, 'report:' + c.user.id, 20, DAY);
@@ -690,7 +722,7 @@ on('GET', '/admin/audit', 'super', async (c, _, __, q) => { const [lim, out] = p
 // Full copy for the owner's own computer. Password hashes, 2-step secrets and sessions stay out.
 on('GET', '/admin/backup', 'super', async (c) => {
   const out = { product: 'Zahi Mandi', made_at: new Date().toISOString() };
-  for (const t of ['districts', 'cities', 'categories', 'items', 'user_roles', 'listings', 'demands', 'vehicles', 'threads', 'messages', 'rates', 'follows', 'reports', 'banners', 'plans', 'orders', 'deals', 'rate_tips', 'blocks', 'audit']) out[t] = await all(c.db, 'SELECT * FROM ' + t);
+  for (const t of ['districts', 'cities', 'categories', 'items', 'user_roles', 'listings', 'demands', 'vehicles', 'threads', 'messages', 'rates', 'follows', 'reports', 'banners', 'plans', 'orders', 'deals', 'rate_tips', 'blocks', 'reviews', 'favs', 'audit']) out[t] = await all(c.db, 'SELECT * FROM ' + t);
   out.settings = await all(c.db, "SELECT k, v FROM settings WHERE k <> 'vapid'"); // the notification key stays on the server
   out.users = await all(c.db, 'SELECT id, phone, name, city_id, business, lang, status, phone_verified, badge, license_no, license_ok, created_at FROM users');
   await audit(c.db, c.user.id, 'backup');

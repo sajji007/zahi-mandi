@@ -115,3 +115,14 @@ test('worker: Android proof file, policy links, security headers', async () => {
   const w = (p, e = {}) => worker.fetch(new Request('https://x' + p), { ...env, ...e, ASSETS: { fetch: async () => new Response('page') } }, { waitUntil() {} });
   assert.equal((await (await w('/.well-known/assetlinks.json', { ANDROID_SHA256: 'AA:BB' })).json())[0].target.package_name, 'pk.zahi.mandi'); assert.equal((await w('/privacy')).headers.get('location'), 'https://x/#privacy'); assert.match((await w('/')).headers.get('content-security-policy'), /default-src 'self'/);
 });
+
+test('ratings only between the two people of a deal; saved listings; app alerts', async () => {
+  const s = await join(['farmer']), b = await join(['buyer']), x = await join(['buyer']), l = await list(s), th = await api('POST', '/threads', { t: b, b: { kind: 'listing', target_id: l, price: 10, qty: 1 } });
+  assert.deepEqual((await api('GET', '/notes/new?after=-1', { t: s })).rows, []); const seen = (await api('GET', '/notes/new?after=0', { t: s })); assert.equal(seen.rows.length, 1); assert.match(seen.rows[0].text, /نئی آفر/); assert.equal((await api('GET', '/notes/new?after=' + seen.last, { t: s })).rows.length, 0); assert.equal((await api('GET', '/notes/new?after=0')).s, 401);
+  await api('POST', '/offers/' + (await api('GET', '/threads/' + th.id, { t: s })).messages[0].id, { t: s, b: { answer: 'accepted' } }); await api('POST', `/listings/${l}/status`, { t: s, b: { status: 'sold' } });
+  const d = (await api('GET', '/mine', { t: b })).deals[0]; assert.ok((await api('GET', '/notes', { t: b })).rows.some((n) => n.kind === 'rate_deal'));
+  assert.equal((await api('POST', `/deals/${d.id}/rate`, { t: x, b: { stars: 1 } })).s, 404); for (const bad of [0, 6, 2.5, 'x']) assert.equal((await api('POST', `/deals/${d.id}/rate`, { t: b, b: { stars: bad } })).s, 400);
+  await api('POST', `/deals/${d.id}/rate`, { t: b, b: { stars: 2 } }); await api('POST', `/deals/${d.id}/rate`, { t: b, b: { stars: 4 } });
+  const p = await api('GET', '/sellers/' + (await id(s))); assert.deepEqual(p.stars, { avg: 4, n: 1 }); assert.equal(p.deals, 1); assert.ok(!('phone' in p));
+  const k = await list(s); assert.equal((await api('POST', '/favs', { t: b, b: { listing_id: k } })).saved, true); assert.equal((await api('GET', '/favs', { t: b })).rows[0].id, k); assert.equal((await api('GET', '/listings/' + k, { t: b })).saved, true); assert.equal((await api('POST', '/favs', { t: b, b: { listing_id: k } })).saved, false);
+});
