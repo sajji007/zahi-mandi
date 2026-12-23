@@ -13,7 +13,7 @@
 | 9 Security aur testing | 36 tests, phone-size browser, Cloudflare ke engine par bhi chala | Asli phones, asli notification, bahar ki security jaanch |
 | Izafi | Star rating, bechne wale ka safha, mehfooz maal, WhatsApp par rates aur maal share, ghalat hijje par mashwara, kamzor internet par pichli maloomat, APK mein band app par bhi ittila (taqreeban har 15 minute) | - |
 | Android APK | Bani aur sign hui (v1.0.1, test version, baghair internet). Isi key se live APK us ke upar install hogi | Asli phone par test |
-| 10 Launch | Deploy, Android aur Windows ke workflows likhe hain | Android aur Windows ki files GitHub par ban chuki hain. Deploy ke liye secrets chahiyein |
+| 10 Launch | Deploy, Android aur Windows ke workflows likhe hain | Android aur Windows ki files GitHub par ban chuki hain. Cloudflare khud `main` se deploy karta hai |
 
 ## Faisle
 

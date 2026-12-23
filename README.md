@@ -15,15 +15,9 @@ Zarai mandi ki app: maal bechna aur khareedna, khareedar ki demand, offer, mandi
 | `test/` | Tests: `npm test` (server), `python3 test/ui.py` (screens) |
 | `docs/` | Halat, Play Store ka tareeqa, architecture, security |
 
-## Online karna (muft plan)
+## Online kaise jata hai
 
-1. GitHub par repo `zahi-mandi` mein ye code dalein.
-2. Settings > Secrets and variables > Actions mein do secrets: `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers", sath D1 Edit) aur `ADMIN_SETUP_KEY` (apna banaya hua 16+ harf ka lamba lafz).
-3. Actions > Deploy > Run workflow.
-4. Jo link mile us ke aakhir mein `#setup` laga kar kholein, `ADMIN_SETUP_KEY` likhein aur pehla Super Admin banayein. Ye safha sirf ek bar chalta hai.
-5. Phone par link khol kar Chrome ke menu se "Add to Home screen" karein: app ka icon ban jayega.
-
-Naya update: naya code dalein aur Deploy dobara chalayein. Purana data waisa hi rehta hai.
+Cloudflare ye repo khud dekhta hai (Workers & Pages > zahi-mandi > Settings > Build). `main` par naya code aate hi `npm test`, phir `npm run deploy` chalta hai: database ki nayi migrations, phir site. GitHub mein kisi token ki zaroorat nahi. Site: https://mandi.zahi.pk
 
 Asal site par koi namoona data ya rate nahi hota. Rates admin panel se, zariya aur tareekh ke sath likhe jate hain.
 
