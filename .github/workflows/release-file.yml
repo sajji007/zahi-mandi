@@ -1,0 +1,29 @@
+# Puts one finished app file, already built by this repository, in Releases, where it does not expire.
+# It lives on its own branch, so the app's code is not touched. Nothing is rebuilt or signed here.
+name: Save app file in Releases
+on: { push: { branches: [release-file] } }
+permissions: { contents: write, actions: read }
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", RUN: "51256243212", OLD: "", ART: "zahi-mandi-android", TAG: "v1.0.1-test", SHA: "c660de3daa05661991c3669c9f9c312e7f5e70eb", TITLE: "Zahi Mandi 1.0.1 (test APK)", OUT: "Zahi-Mandi-1.0.1-test.apk" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the built file
+        run: |
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$ART" -D new
+          if [ -n "$OLD" ]; then gh run download "$OLD" -R "$GITHUB_REPOSITORY" -n "$ART" -D old; fi
+          mapfile -t f < <(find new -name '*.apk'); [ ${#f[@]} = 1 ] || { echo "::error::Expected one APK, found ${#f[@]}"; exit 1; }
+          cp "${f[0]}" "$OUT"
+      - name: Check it is the ordinary app, with no key or data file inside, and the same signature as before
+        run: |
+          bt=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          sig() { "$bt/apksigner" verify --print-certs "$1" | grep -m1 'SHA-256' | awk '{print $NF}'; }
+          info=$("$bt/aapt2" dump badging "$OUT" | grep -E "^package:|^application-label:" | tr '\n' ' ')
+          if unzip -Z1 "$OUT" | grep -iE '\.(jks|keystore|p12|pfx|pem|key|db|sqlite|dump)$|signing_seed|\.env$|service.?account'; then echo "::error::A key or data file is inside"; exit 1; fi
+          s=$(sig "$OUT"); [ -n "$s" ] || { echo "::error::Not signed"; exit 1; }
+          if [ -n "$OLD" ]; then o=$(sig "$(find old -name '*.apk' | head -1)"); [ "$s" = "$o" ] || { echo "::error::Signature differs from the earlier build"; exit 1; }; echo "::notice::Signature same as run $OLD"; fi
+          echo "::notice::$info size $(stat -c %s "$OUT") sha256 $(sha256sum "$OUT" | cut -d' ' -f1) signer $s"
+      - name: Put it in Releases
+        run: |
+          gh release create "$TAG" "$OUT" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "$TITLE" --notes-file NOTES.md --prerelease
