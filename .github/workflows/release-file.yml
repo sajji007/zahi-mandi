@@ -26,4 +26,4 @@ jobs:
           echo "::notice::$info size $(stat -c %s "$OUT") sha256 $(sha256sum "$OUT" | cut -d' ' -f1) signer $s"
       - name: Put it in Releases
         run: |
-          gh release create "$TAG" "$OUT" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "$TITLE" --notes-file NOTES.md --prerelease
+          gh release create "$TAG" "$OUT" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TITLE" --notes-file NOTES.md --prerelease 2>err || { echo "::error::$(head -c 400 err | tr '\n' ' ')"; exit 1; }
